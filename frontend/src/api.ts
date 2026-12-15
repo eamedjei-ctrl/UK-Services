@@ -1,0 +1,74 @@
+import type { CartLine } from './types'
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+  }
+}
+
+export const auth = {
+  get token() {
+    return localStorage.getItem('token')
+  },
+  set(token: string | null) {
+    if (token) localStorage.setItem('token', token)
+    else localStorage.removeItem('token')
+  },
+}
+
+export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`
+  const res = await fetch(`/api${path}`, {
+    method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  })
+  if (res.status === 204) return undefined as T
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    if (res.status === 401 && auth.token) auth.set(null)
+    const detail = data?.detail
+    const message = Array.isArray(detail)
+      ? detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join('; ')
+      : detail ?? `Request failed (${res.status})`
+    throw new ApiError(res.status, message)
+  }
+  return data as T
+}
+
+export const gbp = (pence: number) =>
+  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100)
+
+/** Parse "12.50" or "£12.50" into pence. */
+export const toPence = (value: string) => Math.round(parseFloat(value.replace(/[£,]/g, '')) * 100)
+
+export const optionLabel = (options: Record<string, string>) => Object.values(options).join(' / ')
+
+export const statusLabel = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+
+export const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+// Basket lives in the browser, one per store.
+export const cart = {
+  key: (slug: string) => `cart:${slug}`,
+  get(slug: string): CartLine[] {
+    try {
+      return JSON.parse(localStorage.getItem(this.key(slug)) ?? '[]')
+    } catch {
+      return []
+    }
+  },
+  set(slug: string, lines: CartLine[]) {
+    localStorage.setItem(this.key(slug), JSON.stringify(lines.filter((l) => l.quantity > 0)))
+    window.dispatchEvent(new Event('cart'))
+  },
+  add(slug: string, variant_id: number, quantity: number) {
+    const lines = this.get(slug)
+    const line = lines.find((l) => l.variant_id === variant_id)
+    if (line) line.quantity += quantity
+    else lines.push({ variant_id, quantity })
+    this.set(slug, lines)
+  },
+}

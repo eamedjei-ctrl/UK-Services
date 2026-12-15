@@ -1,0 +1,91 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { cart, gbp } from '../api'
+import { ErrorBox, Icon, Loading } from '../components'
+import { useApi } from '../hooks'
+import type { Storefront } from '../types'
+
+export interface ShopContext extends Storefront {
+  slug: string
+  base: string
+}
+export const useShop = () => useOutletContext<ShopContext>()
+
+export function useCartCount(slug: string) {
+  const [count, setCount] = useState(() => cart.get(slug).reduce((n, l) => n + l.quantity, 0))
+  useEffect(() => {
+    const update = () => setCount(cart.get(slug).reduce((n, l) => n + l.quantity, 0))
+    window.addEventListener('cart', update)
+    window.addEventListener('storage', update)
+    return () => { window.removeEventListener('cart', update); window.removeEventListener('storage', update) }
+  }, [slug])
+  return count
+}
+
+export default function ShopLayout() {
+  const { slug = '' } = useParams()
+  const navigate = useNavigate()
+  const { data, error } = useApi<Storefront>(`/shop/${slug}`)
+  const count = useCartCount(slug)
+  const [q, setQ] = useState('')
+
+  useEffect(() => { if (data) document.title = data.store.name }, [data])
+
+  if (error) return <div className="container" style={{ padding: 48 }}><ErrorBox error={error} /></div>
+  if (!data) return <div className="container" style={{ padding: 48 }}><Loading /></div>
+
+  const base = `/s/${slug}`
+  const topLevel = data.categories.filter((c) => c.parent_id === null && c.in_menu)
+  const freeOver = data.shipping_rates.find((r) => r.free_over_pence != null && !r.is_pickup)
+  const pickup = data.shipping_rates.some((r) => r.is_pickup)
+  const search = (e: FormEvent) => { e.preventDefault(); navigate(`${base}/shop?q=${encodeURIComponent(q)}`) }
+
+  return (
+    <>
+      <div className="promise-bar">
+        {[freeOver && `Free delivery over ${gbp(freeOver.free_over_pence!)}`, pickup && 'Free click & collect',
+          `${data.store.returns_window_days}-day returns`].filter(Boolean).join(' · ')}
+      </div>
+      <header className="shop-header">
+        <div className="container">
+          <div className="bar">
+            <Link to={base} className="brand">{data.store.name}</Link>
+            <form className="shop-search" role="search" onSubmit={search}>
+              <label htmlFor="shop-q" className="sr-only">Search</label>
+              <input id="shop-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
+            </form>
+            <Link to={`${base}/help`} className="btn btn-sm hidden-mobile" style={{ border: 0 }}>Help</Link>
+            <Link to={`${base}/cart`} className="btn cart-link" aria-label={`Basket, ${count} item${count === 1 ? '' : 's'}`} style={{ border: 0 }}>
+              <Icon name="cart" />{count > 0 && <span className="cart-count">{count}</span>}
+            </Link>
+          </div>
+          <nav className="shop-nav" aria-label="Categories">
+            <NavLink to={`${base}/shop`} end>Shop all</NavLink>
+            <NavLink to={`${base}/shop?collection=new`}>New arrivals</NavLink>
+            <NavLink to={`${base}/shop?collection=best`}>Best sellers</NavLink>
+            {topLevel.map((c) => <NavLink key={c.id} to={`${base}/c/${c.slug}`}>{c.name}</NavLink>)}
+            <NavLink to={`${base}/shop?collection=sale`} className="sale">Sale</NavLink>
+          </nav>
+        </div>
+      </header>
+      <main className="shop-main">
+        <div className="container">
+          <Outlet context={{ ...data, slug, base } satisfies ShopContext} />
+        </div>
+      </main>
+      <footer className="shop-footer">
+        <div className="container grid-2">
+          <div>
+            <strong>{data.store.name}</strong>
+            {data.store.contact_email && <p className="muted" style={{ marginTop: 6 }}>Questions? <a href={`mailto:${data.store.contact_email}`}>{data.store.contact_email}</a></p>}
+          </div>
+          <nav className="stack" style={{ gap: 6 }} aria-label="Help">
+            <Link to={`${base}/help`}>Track an order</Link>
+            <Link to={`${base}/help#returns`}>Returns</Link>
+            <Link to={`${base}/help#contact`}>Contact us</Link>
+          </nav>
+        </div>
+      </footer>
+    </>
+  )
+}
