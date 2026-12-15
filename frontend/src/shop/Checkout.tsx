@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, cart, gbp, optionLabel } from '../api'
+import { api, cart, gbp, optionLabel, shopperAuth } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useAction } from '../hooks'
 import type { Quote } from '../types'
 import { deliveryEstimate } from './ProductPage'
 import { useShop } from './ShopLayout'
+import { useShopper } from './Account'
 
 /** Price the basket on the server so totals, stock and discounts are always current. */
 function useQuote(slug: string, shippingRateId: number | null, promo: string) {
@@ -104,6 +105,17 @@ export function Checkout() {
   const [form, setForm] = useState({ email: '', name: '', phone: '', line1: '', line2: '', city: '', postcode: '' })
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value })
   const rate = shipping_rates.find((r) => r.id === rateId)
+  const { shopper } = useShopper(slug)
+  const [saveAddress, setSaveAddress] = useState(true)
+  const [prefilled, setPrefilled] = useState(false)
+  // Signed-in shoppers: fill in what we already know.
+  useEffect(() => {
+    if (!shopper || prefilled) return
+    const a = shopper.addresses[0]
+    setForm((f) => ({ ...f, email: shopper.email, name: shopper.name, phone: shopper.phone,
+      ...(a ? { line1: a.line1, line2: a.line2, city: a.city, postcode: a.postcode } : {}) }))
+    setPrefilled(true)
+  }, [shopper, prefilled])
 
   if (!quote) return <Loading />
   if (!quote.lines.length) return <div className="card"><Empty>Your basket is empty. <Link to={`${base}/shop`}>Continue shopping</Link></Empty></div>
@@ -113,10 +125,11 @@ export function Checkout() {
     action.run(async () => {
       const res = await api<{ order_number: number; checkout_url: string | null }>(`/shop/${slug}/checkout`, {
         body: {
-          items: cart.get(slug), shipping_rate_id: rateId, promo_code: promo,
+          items: cart.get(slug), shipping_rate_id: rateId, promo_code: promo, save_address: !!shopper && saveAddress,
           email: form.email, name: form.name, phone: form.phone,
           address: rate?.is_pickup ? null : { line1: form.line1, line2: form.line2, city: form.city, postcode: form.postcode },
         },
+        token: shopperAuth.get(slug),
       })
       cart.set(slug, [])
       if (res.checkout_url) window.location.href = res.checkout_url // Stripe's secure payment page
@@ -130,8 +143,10 @@ export function Checkout() {
       <div className="checkout">
         <div className="stack">
           <div className="card">
-            <h2>Contact</h2>
-            <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /><div className="hint">For your order confirmation and updates.</div></div>
+            <div className="spread"><h2>Contact</h2>
+              {!shopper && <Link to={`${base}/account?next=checkout`} className="small">Have an account? Sign in</Link>}
+            </div>
+            <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" required autoComplete="email" value={form.email} onChange={set('email')} disabled={!!shopper} /><div className="hint">{shopper ? 'Signed in. Updates go to this address.' : 'For your order confirmation and updates.'}</div></div>
             <div className="field"><label htmlFor="name">Full name</label><input id="name" required autoComplete="name" value={form.name} onChange={set('name')} /></div>
             <div className="field" style={{ marginBottom: 0 }}><label htmlFor="phone">Phone <span className="muted">(optional)</span></label><input id="phone" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} /><div className="hint">Only used if there's a problem with delivery.</div></div>
           </div>
@@ -151,12 +166,21 @@ export function Checkout() {
           {rate && !rate.is_pickup && (
             <div className="card">
               <h2>Delivery address</h2>
+              {shopper && shopper.addresses.length > 1 && (
+                <div className="field">
+                  <label htmlFor="saved">Saved addresses</label>
+                  <select id="saved" onChange={(e) => { const a = shopper.addresses[Number(e.target.value)]; setForm({ ...form, line1: a.line1, line2: a.line2, city: a.city, postcode: a.postcode }) }}>
+                    {shopper.addresses.map((a, i) => <option key={i} value={i}>{a.label}: {a.line1}, {a.postcode}</option>)}
+                  </select>
+                </div>
+              )}
               <div className="field"><label htmlFor="line1">Address line 1</label><input id="line1" required autoComplete="address-line1" value={form.line1} onChange={set('line1')} /></div>
               <div className="field"><label htmlFor="line2">Address line 2 <span className="muted">(optional)</span></label><input id="line2" autoComplete="address-line2" value={form.line2} onChange={set('line2')} /></div>
               <div className="row">
                 <div style={{ flex: 2, minWidth: 160 }}><label htmlFor="city">Town or city</label><input id="city" required autoComplete="address-level2" value={form.city} onChange={set('city')} /></div>
                 <div style={{ flex: 1, minWidth: 120 }}><label htmlFor="postcode">Postcode</label><input id="postcode" required autoComplete="postal-code" pattern="[A-Za-z]{1,2}[0-9][0-9A-Za-z]? ?[0-9][A-Za-z]{2}" title="A UK postcode, e.g. SW1A 1AA" value={form.postcode} onChange={set('postcode')} /></div>
               </div>
+              {shopper && <label className="check" style={{ marginTop: 14 }}><input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} />Save this address to my account</label>}
             </div>
           )}
           {rate?.is_pickup && <div className="alert alert-success">We'll email you when your order is ready to collect.</div>}

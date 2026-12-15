@@ -16,9 +16,25 @@ export const auth = {
   },
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Shopper sign-in, one per store (separate from the business owner's login). */
+export const shopperAuth = {
+  key: (slug: string) => `shopper:${slug}`,
+  get: (slug: string) => localStorage.getItem(shopperAuth.key(slug)),
+  set(slug: string, token: string | null) {
+    if (token) localStorage.setItem(shopperAuth.key(slug), token)
+    else localStorage.removeItem(shopperAuth.key(slug))
+    window.dispatchEvent(new Event('shopper'))
+  },
+}
+
+export async function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown; token?: string | null } = {},
+): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (auth.token) headers.Authorization = `Bearer ${auth.token}`
+  // Storefront calls pass the shopper's token; everything else uses the business login.
+  const token = options.token !== undefined ? options.token : path.startsWith('/shop/') ? null : auth.token
+  if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(`/api${path}`, {
     method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
     headers,
@@ -27,7 +43,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
   if (!res.ok) {
-    if (res.status === 401 && auth.token) auth.set(null)
+    if (res.status === 401 && token && token === auth.token) auth.set(null)
     const detail = data?.detail
     const message = Array.isArray(detail)
       ? detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join('; ')

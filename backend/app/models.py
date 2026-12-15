@@ -176,6 +176,11 @@ class Customer(Base):
     email: Mapped[str] = mapped_column(String(255))
     name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(40), default="")
+    # Set when the shopper creates an account; guests have no password.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    addresses: Mapped[list] = mapped_column(JSON, default=list)  # saved delivery addresses
+    # Emails aren't verified yet, so an account only shows orders placed after it was created.
+    account_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

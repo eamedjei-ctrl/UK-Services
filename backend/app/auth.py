@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
-from .models import Role, Store, StoreMember, User
+from .models import Customer, Role, Store, StoreMember, User
 
 oauth2 = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
@@ -57,3 +57,29 @@ def store_owner(store_id: int, user: User = Depends(current_user), db: Session =
     if member.role != Role.owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the store owner can do this")
     return member.store
+
+
+# ---- Shopper accounts (one per store) --------------------------------------
+# Customer tokens carry "c:<id>" as the subject so they can never pass as staff tokens.
+
+shopper_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/shop/{slug}/account/login", auto_error=False)
+
+
+def create_customer_token(customer: Customer) -> str:
+    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
+    return jwt.encode({"sub": f"c:{customer.id}", "store": customer.store_id, "exp": exp},
+                      settings.jwt_secret, algorithm="HS256")
+
+
+def optional_customer(token: str | None, store: Store, db: Session) -> Customer | None:
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        kind, _, cid = payload["sub"].partition(":")
+        if kind != "c" or payload.get("store") != store.id:
+            return None
+    except (jwt.PyJWTError, KeyError):
+        return None
+    customer = db.get(Customer, int(cid))
+    return customer if customer and customer.store_id == store.id and customer.password_hash else None

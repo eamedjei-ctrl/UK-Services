@@ -16,6 +16,7 @@ import { ShopHome, ShopListing } from './shop/Browse'
 import ProductPage from './shop/ProductPage'
 import { Cart, Checkout } from './shop/Checkout'
 import { Help, OrderStatusPage } from './shop/Help'
+import Account from './shop/Account'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   return auth.token ? <>{children}</> : <Navigate to="/login" replace />
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="order/:number" element={<OrderStatusPage />} />
         <Route path="help" element={<Help />} />
+        <Route path="account" element={<Account />} />
       </Route>
 
       <Route path="*" element={<div className="container" style={{ padding: 48 }}><h1>Page not found</h1></div>} />

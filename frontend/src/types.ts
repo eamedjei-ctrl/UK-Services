@@ -241,3 +241,29 @@ export interface ProductPage {
   items: ProductCard[]
   total: number
 }
+
+export interface SavedAddress {
+  label: string
+  line1: string
+  line2: string
+  city: string
+  postcode: string
+}
+
+export interface Shopper {
+  id: number
+  email: string
+  name: string
+  phone: string
+  addresses: SavedAddress[]
+  created_at: string
+}
+
+export interface ShopperOrder {
+  number: number
+  status: OrderStatus
+  created_at: string
+  total_pence: number
+  item_count: number
+  first_item: string
+}

@@ -4,6 +4,7 @@ import { cart, gbp } from '../api'
 import { ErrorBox, Icon, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { Storefront } from '../types'
+import { useShopper } from './Account'
 
 export interface ShopContext extends Storefront {
   slug: string
@@ -27,6 +28,7 @@ export default function ShopLayout() {
   const navigate = useNavigate()
   const { data, error } = useApi<Storefront>(`/shop/${slug}`)
   const count = useCartCount(slug)
+  const { shopper } = useShopper(slug)
   const [q, setQ] = useState('')
 
   useEffect(() => { if (data) document.title = data.store.name }, [data])
@@ -55,6 +57,10 @@ export default function ShopLayout() {
               <input id="shop-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
             </form>
             <Link to={`${base}/help`} className="btn btn-sm hidden-mobile" style={{ border: 0 }}>Help</Link>
+            <Link to={`${base}/account`} className="btn btn-sm" style={{ border: 0 }} aria-label={shopper ? `Your account (${shopper.name})` : 'Sign in'}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+              <span className="hidden-mobile">{shopper ? shopper.name.split(' ')[0] : 'Sign in'}</span>
+            </Link>
             <Link to={`${base}/cart`} className="btn cart-link" aria-label={`Basket, ${count} item${count === 1 ? '' : 's'}`} style={{ border: 0 }}>
               <Icon name="cart" />{count > 0 && <span className="cart-count">{count}</span>}
             </Link>

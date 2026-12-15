@@ -234,6 +234,7 @@ class QuoteOut(BaseModel):
 
 
 class CheckoutIn(QuoteIn):
+    save_address: bool = False  # signed-in shoppers: add this address to their account
     email: EmailStr
     name: str = Field(min_length=1, max_length=120)
     phone: str = Field(default="", max_length=40)
@@ -431,3 +432,39 @@ class StorefrontOut(BaseModel):
     store: StoreOut
     categories: list[CategoryOut]
     shipping_rates: list[ShippingRateOut]
+
+
+# ---- Shopper accounts -------------------------------------------------------
+
+class ShopperRegister(BaseModel):
+    email: EmailStr
+    name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class SavedAddress(Address):
+    label: str = Field(default="Home", max_length=40)
+
+
+class ShopperUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(default="", max_length=40)
+    addresses: list[SavedAddress] = Field(default=[], max_length=10)
+
+
+class ShopperOut(ORM):
+    id: int
+    email: str
+    name: str
+    phone: str
+    addresses: list[SavedAddress]
+    created_at: datetime
+
+
+class ShopperOrder(BaseModel):
+    number: int
+    status: OrderStatus
+    created_at: datetime
+    total_pence: int
+    item_count: int
+    first_item: str

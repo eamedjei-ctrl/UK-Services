@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..auth import create_customer_token, hash_password, optional_customer, shopper_oauth2, verify_password
 from ..config import settings
 from ..db import get_db
 from ..models import (
@@ -14,8 +15,9 @@ from ..models import (
     ShippingRate, Store, SupportTicket, Variant,
 )
 from ..schemas import (
-    CheckoutIn, CheckoutOut, ProductCard, ProductOut, ProductPage, PublicOrder, QuoteIn, QuoteOut,
-    ReturnCreate, StorefrontOut, TicketCreate,
+    CheckoutIn, CheckoutOut, LoginIn, ProductCard, ProductOut, ProductPage, PublicOrder, QuoteIn, QuoteOut,
+    ReturnCreate, SavedAddress, ShopperOrder, ShopperOut, ShopperRegister, ShopperUpdate, StorefrontOut,
+    TicketCreate, Token,
 )
 from ..services import add_event, mark_paid, quote
 
@@ -150,20 +152,27 @@ def get_quote(data: QuoteIn, store: Store = Depends(get_store), db: Session = De
 
 
 @router.post("/checkout", response_model=CheckoutOut)
-def checkout(data: CheckoutIn, store: Store = Depends(get_store), db: Session = Depends(get_db)):
+def checkout(data: CheckoutIn, store: Store = Depends(get_store), db: Session = Depends(get_db),
+             token: str | None = Depends(shopper_oauth2)):
+    shopper = optional_customer(token, store, db)
     q, rate, promo = quote(db, store, data)
     if q.problems:
         raise HTTPException(400, " ".join(q.problems))
     if not rate.is_pickup and not data.address:
         raise HTTPException(400, "Please enter a delivery address")
 
-    email = data.email.lower()
-    customer = db.scalar(select(Customer).where(Customer.store_id == store.id, Customer.email == email))
+    email = shopper.email if shopper else data.email.lower()
+    customer = shopper or db.scalar(select(Customer).where(Customer.store_id == store.id, Customer.email == email))
     if not customer:
         customer = Customer(store_id=store.id, email=email, name=data.name, phone=data.phone)
         db.add(customer)
     else:
         customer.name, customer.phone = data.name, data.phone or customer.phone
+    if shopper and data.save_address and data.address and not rate.is_pickup:
+        saved = [SavedAddress.model_validate(a) for a in shopper.addresses]
+        new = SavedAddress(**data.address.model_dump(), label="Home" if not saved else f"Address {len(saved) + 1}")
+        if not any(a.line1 == new.line1 and a.postcode == new.postcode for a in saved) and len(saved) < 10:
+            shopper.addresses = [*shopper.addresses, new.model_dump()]
 
     number = store.next_order_number
     store.next_order_number += 1
@@ -269,6 +278,63 @@ def contact(data: TicketCreate, store: Store = Depends(get_store), db: Session =
     ))
     db.commit()
     return {"ok": True}
+
+
+# ---- Shopper accounts -------------------------------------------------------
+
+def require_shopper(store: Store = Depends(get_store), db: Session = Depends(get_db),
+                    token: str | None = Depends(shopper_oauth2)) -> Customer:
+    shopper = optional_customer(token, store, db)
+    if not shopper:
+        raise HTTPException(401, "Please sign in")
+    return shopper
+
+
+@router.post("/account/register", response_model=Token)
+def shopper_register(data: ShopperRegister, store: Store = Depends(get_store), db: Session = Depends(get_db)):
+    email = data.email.lower()
+    customer = db.scalar(select(Customer).where(Customer.store_id == store.id, Customer.email == email))
+    if customer and customer.password_hash:
+        raise HTTPException(400, "You already have an account. Please sign in.")
+    if not customer:  # a past guest keeps the same customer record
+        customer = Customer(store_id=store.id, email=email, name=data.name)
+        db.add(customer)
+    customer.name = data.name
+    customer.password_hash = hash_password(data.password)
+    customer.account_created_at = datetime.now(timezone.utc)
+    db.commit()
+    return Token(access_token=create_customer_token(customer))
+
+
+@router.post("/account/login", response_model=Token)
+def shopper_login(data: LoginIn, store: Store = Depends(get_store), db: Session = Depends(get_db)):
+    customer = db.scalar(select(Customer).where(Customer.store_id == store.id, Customer.email == data.email.lower()))
+    if not customer or not customer.password_hash or not verify_password(data.password, customer.password_hash):
+        raise HTTPException(401, "Incorrect email or password")
+    return Token(access_token=create_customer_token(customer))
+
+
+@router.get("/account", response_model=ShopperOut)
+def shopper_me(shopper: Customer = Depends(require_shopper)):
+    return shopper
+
+
+@router.put("/account", response_model=ShopperOut)
+def shopper_update(data: ShopperUpdate, shopper: Customer = Depends(require_shopper), db: Session = Depends(get_db)):
+    shopper.name, shopper.phone = data.name, data.phone
+    shopper.addresses = [a.model_dump() for a in data.addresses]
+    db.commit()
+    return shopper
+
+
+@router.get("/account/orders", response_model=list[ShopperOrder])
+def shopper_orders(shopper: Customer = Depends(require_shopper), db: Session = Depends(get_db)):
+    orders = db.scalars(select(Order).where(
+        Order.customer_id == shopper.id, Order.created_at >= shopper.account_created_at,
+    ).order_by(Order.created_at.desc())).all()
+    return [ShopperOrder(number=o.number, status=o.status, created_at=o.created_at, total_pence=o.total_pence,
+                         item_count=sum(i.quantity for i in o.items),
+                         first_item=o.items[0].title if o.items else "") for o in orders]
 
 
 @webhooks.post("/api/stripe/webhook", include_in_schema=False)
