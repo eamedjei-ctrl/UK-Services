@@ -236,3 +236,8 @@ export interface Report {
   best_sellers: { product_id: number; title: string; units: number; revenue_pence: number }[]
   daily: { day: string; revenue_pence: number; orders: number }[]
 }
+
+export interface ProductPage {
+  items: ProductCard[]
+  total: number
+}
