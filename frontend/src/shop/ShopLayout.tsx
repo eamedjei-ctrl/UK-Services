@@ -52,18 +52,24 @@ export default function ShopLayout() {
         <div className="container">
           <div className="bar">
             <Link to={base} className="brand">{data.store.name}</Link>
-            <form className="shop-search" role="search" onSubmit={search}>
-              <label htmlFor="shop-q" className="sr-only">Search</label>
-              <input id="shop-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
-            </form>
-            <Link to={`${base}/help`} className="btn btn-sm hidden-mobile" style={{ border: 0 }}>Help</Link>
-            <Link to={`${base}/account`} className="btn btn-sm" style={{ border: 0 }} aria-label={shopper ? `Your account (${shopper.name})` : 'Sign in'}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
-              <span className="hidden-mobile">{shopper ? shopper.name.split(' ')[0] : 'Sign in'}</span>
-            </Link>
-            <Link to={`${base}/cart`} className="btn cart-link" aria-label={`Basket, ${count} item${count === 1 ? '' : 's'}`} style={{ border: 0 }}>
-              <Icon name="cart" />{count > 0 && <span className="cart-count">{count}</span>}
-            </Link>
+            <div className="shop-actions">
+              <form className="shop-search" role="search" onSubmit={search}>
+                <label htmlFor="shop-q" className="sr-only">Search</label>
+                <input id="shop-q" type="search" placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
+              </form>
+              <Link to={`${base}/help`} className="head-link">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
+                <span>Help</span>
+              </Link>
+              <Link to={`${base}/account`} className="head-link" aria-label={shopper ? `Your account (${shopper.name})` : 'Sign in'}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+                <span>{shopper ? shopper.name.split(' ')[0] : 'Sign in'}</span>
+              </Link>
+              <Link to={`${base}/cart`} className="head-link cart-link" aria-label={`Basket, ${count} item${count === 1 ? '' : 's'}`}>
+                <Icon name="cart" />{count > 0 && <span className="cart-count">{count}</span>}
+                <span>Basket</span>
+              </Link>
+            </div>
           </div>
           <nav className="shop-nav" aria-label="Categories">
             <NavLink to={`${base}/shop`} end>{data.store.template === 'services' ? 'All services' : 'Shop all'}</NavLink>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { auth, BRAND, cedis, dateTime, LOCALE, statusLabel } from '../api'
+import { Icon } from '../components'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { Template } from '../types'
@@ -30,17 +31,23 @@ export default function PlatformAdmin() {
   const navigate = useNavigate()
   const [days, setDays] = useState(30)
   const [tab, setTab] = useState<'ranking' | 'activity' | 'sellers'>('ranking')
+  const [open, setOpen] = useState(false)
   const overview = useApi<PlatformOverview>(`/platform/overview?days=${days}`)
   const t = overview.data?.totals
 
   return (
     <div className="admin">
-      <aside className="sidebar" aria-label="Platform admin">
+      <div className="mobile-topbar">
+        <button aria-label="Open menu" onClick={() => setOpen(true)}><Icon name="menu" /></button>
+        <strong>{BRAND} · Platform admin</strong>
+      </div>
+      {open && <button className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
+      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Platform admin">
         <div className="store-name"><strong>{BRAND}</strong><span className="small muted">Platform admin</span></div>
         <nav className="stack" style={{ gap: 2 }}>
           {([['ranking', 'Business ranking'], ['activity', 'Live activity'], ['sellers', 'Sellers']] as const).map(([k, label]) => (
             <button key={k} className={`nav-link link-btn ${tab === k ? 'active' : ''}`} style={{ textDecoration: 'none' }}
-              aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{label}</button>
+              aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setOpen(false) }}>{label}</button>
           ))}
         </nav>
         <div className="sidebar-foot stack" style={{ gap: 8 }}>
@@ -86,7 +93,7 @@ function Ranking({ data, loading }: { data: PlatformOverview | null; loading: bo
   return (
     <div className="card card-tight">
       <div className="panel-head"><h2>Ranked by sales, last {data.days} days</h2></div>
-      <div className="table-wrap">
+      <div className="table-wrap rank-table">
         <table>
           <thead><tr><th>#</th><th>Business</th><th className="num">Sales</th><th className="num">Orders</th><th className="num">Commission</th>
             <th className="num">All-time sales</th><th className="num">Products</th><th className="num">Buyers</th><th className="num">Bookings</th></tr></thead>
@@ -111,6 +118,30 @@ function Ranking({ data, loading }: { data: PlatformOverview | null; loading: bo
           </tbody>
         </table>
       </div>
+      <ol className="rank-cards">
+        {data.ranking.map((r) => (
+          <li key={r.id}>
+            <div className="spread" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+              <div className="row" style={{ gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
+                <span className={`rank ${r.rank === 1 && r.sales_pence > 0 ? 'rank-1' : ''}`}>{r.rank}</span>
+                <div style={{ minWidth: 0 }}>
+                  <a href={`/s/${r.slug}`} target="_blank" rel="noreferrer"><strong>{r.name}</strong></a>
+                  <div className="small muted">{TEMPLATE_LABEL[r.template]} · {r.owner_email}</div>
+                </div>
+              </div>
+              <strong style={{ whiteSpace: 'nowrap' }}>{cedis(r.sales_pence)}</strong>
+            </div>
+            <dl className="rank-figures">
+              <div><dt>Orders</dt><dd>{r.orders}</dd></div>
+              <div><dt>Commission</dt><dd>{cedis(r.commission_pence)}</dd></div>
+              <div><dt>All-time</dt><dd>{cedis(r.sales_all_time_pence)}</dd></div>
+              <div><dt>Products</dt><dd>{r.products}</dd></div>
+              <div><dt>Buyers</dt><dd>{r.customers}</dd></div>
+              <div><dt>Bookings</dt><dd>{r.bookings}</dd></div>
+            </dl>
+          </li>
+        ))}
+      </ol>
       <p className="small muted" style={{ padding: '12px 16px', margin: 0 }}>
         Sales are what buyers paid each business. Sellers' own costs aren't recorded, so this isn't their profit. Commission is your platform fee on those sales.
       </p>
