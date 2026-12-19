@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, dateTime, gbp, optionLabel, statusLabel } from '../api'
+import { api, dateTime, cedis, optionLabel, statusLabel } from '../api'
 import { Empty, ErrorBox, Icon, Loading, OrderBadge } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { Order, OrderStatus, OrderSummary } from '../types'
@@ -56,7 +56,7 @@ export function Orders() {
                     <td>{o.customer.name}<div className="small muted">{o.customer.email}</div></td>
                     <td><OrderBadge status={o.status} /></td>
                     <td>{o.is_pickup ? 'Collection' : 'Delivery'}</td>
-                    <td className="num">{gbp(o.total_pence)}</td>
+                    <td className="num">{cedis(o.total_pence)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -145,17 +145,17 @@ export function OrderDetail() {
                       <td>{i.title}<div className="small muted">{optionLabel(i.options)}</div></td>
                       <td className="small">{i.sku}</td>
                       <td className="num">{i.quantity}</td>
-                      <td className="num">{gbp(i.unit_price_pence * i.quantity)}</td>
+                      <td className="num">{cedis(i.unit_price_pence * i.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div style={{ padding: 16 }}>
-              <div className="summary-line"><span>Subtotal</span><span>{gbp(order.subtotal_pence)}</span></div>
-              {order.discount_pence > 0 && <div className="summary-line"><span>Discount ({order.promo_code})</span><span>−{gbp(order.discount_pence)}</span></div>}
-              <div className="summary-line"><span>{order.shipping_name}</span><span>{gbp(order.shipping_pence)}</span></div>
-              <div className="summary-line summary-total"><span>Total</span><span>{gbp(order.total_pence)}</span></div>
+              <div className="summary-line"><span>Subtotal</span><span>{cedis(order.subtotal_pence)}</span></div>
+              {order.discount_pence > 0 && <div className="summary-line"><span>Discount ({order.promo_code})</span><span>−{cedis(order.discount_pence)}</span></div>}
+              <div className="summary-line"><span>{order.shipping_name}</span><span>{cedis(order.shipping_pence)}</span></div>
+              <div className="summary-line summary-total"><span>Total</span><span>{cedis(order.total_pence)}</span></div>
             </div>
           </div>
 
@@ -171,7 +171,7 @@ export function OrderDetail() {
             {order.status === 'packed' && !order.is_pickup && (
               <div className="field" style={{ maxWidth: 360 }}>
                 <label htmlFor="tracking">Tracking number</label>
-                <input id="tracking" value={tracking || order.tracking_number} onChange={(e) => setTracking(e.target.value)} placeholder="e.g. Royal Mail RM123456789GB" />
+                <input id="tracking" value={tracking || order.tracking_number} onChange={(e) => setTracking(e.target.value)} placeholder="e.g. rider name or courier tracking number" />
               </div>
             )}
             <div className="row">

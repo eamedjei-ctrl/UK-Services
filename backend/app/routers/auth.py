@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import create_token, current_user, hash_password, store_member, verify_password
 from ..db import get_db
-from ..models import Role, Store, StoreMember, User
+from ..models import Role, Store, StoreMember, StoreTemplate, User
 from ..schemas import LoginIn, MyStore, StoreCreate, StoreOut, Token, UserCreate, UserOut
 from ..services import seed_store
 
@@ -47,7 +47,8 @@ def my_stores(user: User = Depends(current_user), db: Session = Depends(get_db))
 def create_store(data: StoreCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if data.slug in RESERVED_SLUGS or db.scalar(select(Store).where(Store.slug == data.slug)):
         raise HTTPException(400, "That store address is taken")
-    store = Store(name=data.name, slug=data.slug, template=data.template, contact_email=user.email)
+    store = Store(name=data.name, slug=data.slug, template=data.template, contact_email=user.email,
+                  bookings_enabled=data.template == StoreTemplate.services)
     db.add(store)
     db.flush()
     db.add(StoreMember(store_id=store.id, user_id=user.id, role=Role.owner))

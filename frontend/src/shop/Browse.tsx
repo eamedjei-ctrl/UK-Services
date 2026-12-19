@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { gbp, toPence } from '../api'
+import { cedis, toPence } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { ProductCard, ProductPage } from '../types'
@@ -12,8 +12,8 @@ export function ProductTile({ p, base }: { p: ProductCard; base: string }) {
       <div className="img">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <span>No photo yet</span>}</div>
       <h3>{p.title}</h3>
       <div>
-        <span className="price" style={p.compare_at_pence ? { color: 'var(--error)' } : undefined}>{gbp(p.price_from_pence)}</span>
-        {p.compare_at_pence && <span className="was">{gbp(p.compare_at_pence)}</span>}
+        <span className="price" style={p.compare_at_pence ? { color: 'var(--error)' } : undefined}>{cedis(p.price_from_pence)}</span>
+        {p.compare_at_pence && <span className="was">{cedis(p.compare_at_pence)}</span>}
       </div>
       {!p.in_stock && <span className="badge" style={{ marginTop: 6 }}>Sold out</span>}
     </Link>
@@ -26,10 +26,10 @@ export function ShopHome() {
   const top = categories.filter((c) => c.parent_id === null && c.in_menu)
   return (
     <div className="stack" style={{ gap: 36 }}>
-      <section className="card" style={{ background: 'var(--navy)', color: '#fff', border: 0, padding: '48px 32px' }}>
-        <h1 style={{ fontSize: 'clamp(1.75rem, 4vw, 2.5rem)' }}>{store.name}</h1>
-        {store.tagline && <p style={{ color: '#cbd5e1', fontSize: '1.125rem' }}>{store.tagline}</p>}
-        <Link to={`${base}/shop`} className="btn" style={{ marginTop: 8 }}>Shop all</Link>
+      <section className="shop-hero">
+        <h1>{store.name}</h1>
+        {store.tagline && <p className="shop-hero-tagline">{store.tagline}</p>}
+        <Link to={`${base}/shop`} className="btn btn-primary" style={{ marginTop: 8 }}>{store.template === 'services' ? 'See all services' : 'Shop all'}</Link>
       </section>
       {top.length > 0 && (
         <section>
@@ -94,9 +94,9 @@ export function ShopListing() {
       </>}
       <h3>Price</h3>
       <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
-        <input aria-label="Minimum price in pounds" inputMode="decimal" placeholder="£ min" defaultValue={params.get('min_price') ? Number(params.get('min_price')) / 100 : ''}
+        <input aria-label="Minimum price in cedis" inputMode="decimal" placeholder="GH₵ min" defaultValue={params.get('min_price') ? Number(params.get('min_price')) / 100 : ''}
           onBlur={(e) => update({ min_price: e.target.value ? String(toPence(e.target.value)) : null })} />
-        <input aria-label="Maximum price in pounds" inputMode="decimal" placeholder="£ max" defaultValue={params.get('max_price') ? Number(params.get('max_price')) / 100 : ''}
+        <input aria-label="Maximum price in cedis" inputMode="decimal" placeholder="GH₵ max" defaultValue={params.get('max_price') ? Number(params.get('max_price')) / 100 : ''}
           onBlur={(e) => update({ max_price: e.target.value ? String(toPence(e.target.value)) : null })} />
       </div>
       {Object.entries(facets.data ?? {}).map(([name, values]) => (

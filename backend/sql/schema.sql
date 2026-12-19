@@ -12,6 +12,8 @@ CREATE TABLE stores (
 	returns_window_days INTEGER NOT NULL, 
 	stripe_account_id VARCHAR(255), 
 	next_order_number INTEGER NOT NULL, 
+	whatsapp VARCHAR(20) NOT NULL, 
+	bookings_enabled BOOLEAN NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id)
 );
@@ -23,6 +25,7 @@ CREATE TABLE users (
 	email VARCHAR(255) NOT NULL, 
 	name VARCHAR(120) NOT NULL, 
 	password_hash VARCHAR(255) NOT NULL, 
+	is_superadmin BOOLEAN NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id)
 );
@@ -183,6 +186,30 @@ CREATE TABLE products (
 CREATE INDEX ix_products_category_id ON products (category_id);
 
 CREATE INDEX ix_products_store_id ON products (store_id);
+
+CREATE TABLE bookings (
+	id SERIAL NOT NULL, 
+	store_id INTEGER NOT NULL, 
+	product_id INTEGER, 
+	product_title VARCHAR(200) NOT NULL, 
+	name VARCHAR(120) NOT NULL, 
+	email VARCHAR(255) NOT NULL, 
+	phone VARCHAR(40) NOT NULL, 
+	starts_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	notes TEXT NOT NULL, 
+	status bookingstatus NOT NULL, 
+	store_note TEXT NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(store_id) REFERENCES stores (id), 
+	FOREIGN KEY(product_id) REFERENCES products (id)
+);
+
+CREATE INDEX ix_bookings_starts_at ON bookings (starts_at);
+
+CREATE INDEX ix_bookings_status ON bookings (status);
+
+CREATE INDEX ix_bookings_store_id ON bookings (store_id);
 
 CREATE TABLE order_events (
 	id SERIAL NOT NULL, 

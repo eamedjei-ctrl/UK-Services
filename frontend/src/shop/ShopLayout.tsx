@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { cart, gbp } from '../api'
+import { cart, cedis, whatsappLink } from '../api'
 import { ErrorBox, Icon, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { Storefront } from '../types'
@@ -44,10 +44,10 @@ export default function ShopLayout() {
 
   return (
     <>
-      <div className="promise-bar">
-        {[freeOver && `Free delivery over ${gbp(freeOver.free_over_pence!)}`, pickup && 'Free click & collect',
+      {data.store.template !== 'services' && <div className="promise-bar">
+        {[freeOver && `Free delivery over ${cedis(freeOver.free_over_pence!)}`, pickup && 'Free pickup',
           `${data.store.returns_window_days}-day returns`].filter(Boolean).join(' · ')}
-      </div>
+      </div>}
       <header className="shop-header">
         <div className="container">
           <div className="bar">
@@ -66,11 +66,13 @@ export default function ShopLayout() {
             </Link>
           </div>
           <nav className="shop-nav" aria-label="Categories">
-            <NavLink to={`${base}/shop`} end>Shop all</NavLink>
-            <NavLink to={`${base}/shop?collection=new`}>New arrivals</NavLink>
-            <NavLink to={`${base}/shop?collection=best`}>Best sellers</NavLink>
+            <NavLink to={`${base}/shop`} end>{data.store.template === 'services' ? 'All services' : 'Shop all'}</NavLink>
+            {data.store.template !== 'services' && <>
+              <NavLink to={`${base}/shop?collection=new`}>New arrivals</NavLink>
+              <NavLink to={`${base}/shop?collection=best`}>Best sellers</NavLink>
+            </>}
             {topLevel.map((c) => <NavLink key={c.id} to={`${base}/c/${c.slug}`}>{c.name}</NavLink>)}
-            <NavLink to={`${base}/shop?collection=sale`} className="sale">Sale</NavLink>
+            {data.store.template !== 'services' && <NavLink to={`${base}/shop?collection=sale`} className="sale">Sale</NavLink>}
           </nav>
         </div>
       </header>
@@ -89,6 +91,7 @@ export default function ShopLayout() {
             <Link to={`${base}/help`}>Track an order</Link>
             <Link to={`${base}/help#returns`}>Returns</Link>
             <Link to={`${base}/help#contact`}>Contact us</Link>
+            {data.store.whatsapp && <a href={whatsappLink(data.store.whatsapp, `Hello ${data.store.name}`)} target="_blank" rel="noreferrer">WhatsApp us</a>}
           </nav>
         </div>
       </footer>

@@ -1,7 +1,10 @@
 """Store admin API: /api/admin/{store_id}/... Every route requires store membership."""
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -9,11 +12,11 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import store_member, store_owner
 from ..db import get_db
 from ..models import (
-    Category, Customer, Order, OrderItem, OrderStatus, Product, Promotion, ReturnRequest,
+    Booking, BookingStatus, Category, Customer, Order, OrderItem, OrderStatus, Product, Promotion, ReturnRequest,
     ReturnStatus, ShippingRate, Store, SupportTicket, TicketStatus, Variant,
 )
 from ..schemas import (
-    BestSeller, CategoryIn, CategoryOut, CustomerOut, DayTotal, FlagIn, InventoryRow, OrderOut,
+    BestSeller, BookingOut, BookingUpdate, CategoryIn, CategoryOut, CustomerOut, DayTotal, FlagIn, InventoryRow, OrderOut,
     OrderSummary, Overview, PickIn, ProductIn, ProductOut, PromotionIn, PromotionOut, Report,
     ReturnOut, ReturnUpdate, ShippingRateIn, ShippingRateOut, StatusChange, StockAdjust,
     StoreOut, StoreSettings, TicketOut, TicketReply,
@@ -89,6 +92,8 @@ def overview(store: Store = Depends(store_member), db: Session = Depends(get_db)
         open_returns=db.scalar(select(func.count()).where(
             ReturnRequest.store_id == store.id,
             ReturnRequest.status.in_([ReturnStatus.requested, ReturnStatus.approved, ReturnStatus.received]))) or 0,
+        pending_bookings=db.scalar(select(func.count()).where(
+            Booking.store_id == store.id, Booking.status == BookingStatus.requested)) or 0,
     )
 
 
@@ -427,7 +432,7 @@ def update_return(return_id: int, data: ReturnUpdate, store: Store = Depends(sto
         ReturnStatus.rejected: "We're unable to accept this return. Reply to this email if you have questions.",
         ReturnStatus.received: "We've received your returned items.",
         ReturnStatus.refunded: "Your return is complete." + (
-            f" A refund of £{ret.refund_pence / 100:.2f} is on its way." if ret.refund_pence else ""),
+            f" A refund of GH₵{ret.refund_pence / 100:.2f} is on its way." if ret.refund_pence else ""),
     }
     add_event(order, f"return_{data.status.value}", messages[data.status], notify=True)
     db.commit()
@@ -451,6 +456,63 @@ def reply_ticket(ticket_id: int, data: TicketReply, store: Store = Depends(store
     t.status = TicketStatus.closed if data.close else TicketStatus.open
     db.commit()
     return t
+
+
+# ---- Photo uploads ----------------------------------------------------------
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+# Recognise the file by its first bytes, not by the name or type the browser sends.
+IMAGE_SIGNATURES = {b"\xff\xd8\xff": "jpg", b"\x89PNG\r\n\x1a\n": "png", b"RIFF": "webp"}
+
+
+@router.post("/uploads", status_code=201)
+async def upload_photo(file: UploadFile = File(...), store: Store = Depends(store_member)):
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(400, "Photos must be 5 MB or smaller")
+    ext = next((e for sig, e in IMAGE_SIGNATURES.items() if data.startswith(sig)), None)
+    if not ext or (ext == "webp" and data[8:12] != b"WEBP"):
+        raise HTTPException(400, "Please upload a JPG, PNG or WebP photo")
+    folder = UPLOAD_DIR / str(store.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.{ext}"
+    (folder / name).write_bytes(data)
+    return {"url": f"/api/uploads/{store.id}/{name}"}
+
+
+# ---- Bookings ---------------------------------------------------------------
+
+BOOKING_MOVES = {
+    BookingStatus.requested: {BookingStatus.confirmed, BookingStatus.declined},
+    BookingStatus.confirmed: {BookingStatus.completed, BookingStatus.cancelled},
+}
+
+
+@router.get("/bookings", response_model=list[BookingOut])
+def list_bookings(store: Store = Depends(store_member), db: Session = Depends(get_db),
+                  view: str = Query("requests", pattern="^(requests|upcoming|past)$")):
+    stmt = select(Booking).where(Booking.store_id == store.id)
+    if view == "requests":
+        stmt = stmt.where(Booking.status == BookingStatus.requested).order_by(Booking.starts_at.asc())
+    elif view == "upcoming":
+        stmt = stmt.where(Booking.status == BookingStatus.confirmed).order_by(Booking.starts_at.asc())
+    else:
+        stmt = stmt.where(Booking.status.in_([BookingStatus.completed, BookingStatus.declined, BookingStatus.cancelled])
+                          ).order_by(Booking.starts_at.desc()).limit(200)
+    return db.scalars(stmt).all()
+
+
+@router.post("/bookings/{booking_id}", response_model=BookingOut)
+def update_booking(booking_id: int, data: BookingUpdate, store: Store = Depends(store_member), db: Session = Depends(get_db)):
+    b = get_owned(db, Booking, booking_id, store)
+    if data.status not in BOOKING_MOVES.get(b.status, set()):
+        raise HTTPException(400, f"A {b.status.value} booking can't be marked {data.status.value}")
+    b.status = data.status
+    if data.store_note:
+        b.store_note = data.store_note
+    db.commit()
+    return b
 
 
 # ---- Reports ----------------------------------------------------------------

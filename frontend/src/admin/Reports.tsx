@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { gbp } from '../api'
+import { cedis, LOCALE } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { Report } from '../types'
@@ -27,13 +27,13 @@ export default function Reports() {
       {loading && !data ? <Loading /> : data && (
         <>
           <div className="stats">
-            <div className="stat"><div className="label">Revenue</div><div className="value">{gbp(data.revenue_pence)}</div></div>
+            <div className="stat"><div className="label">Revenue</div><div className="value">{cedis(data.revenue_pence)}</div></div>
             <div className="stat"><div className="label">Orders</div><div className="value">{data.orders}</div></div>
-            <div className="stat"><div className="label">Average order</div><div className="value">{gbp(data.average_order_pence)}</div></div>
-            <div className="stat"><div className="label">Refunds</div><div className="value">{gbp(data.refunds_pence)}</div></div>
+            <div className="stat"><div className="label">Average order</div><div className="value">{cedis(data.average_order_pence)}</div></div>
+            <div className="stat"><div className="label">Refunds</div><div className="value">{cedis(data.refunds_pence)}</div></div>
             <div className="stat">
               <div className="label">Abandoned checkouts</div><div className="value">{data.abandoned_checkouts}</div>
-              <div className="small muted">{gbp(data.abandoned_value_pence)} not paid</div>
+              <div className="small muted">{cedis(data.abandoned_value_pence)} not paid</div>
             </div>
             <div className={`stat ${data.unresolved_orders ? 'attention' : ''}`}>
               <div className="label">Unresolved orders</div><div className="value">{data.unresolved_orders}</div>
@@ -48,12 +48,12 @@ export default function Reports() {
                 <div className="bar-chart" role="img" aria-label={`Daily revenue over the last ${days} days`}>
                   {data.daily.map((d) => (
                     <div key={d.day} className="bar" style={{ height: `${(d.revenue_pence / max) * 100}%` }}
-                      title={`${new Date(d.day).toLocaleDateString('en-GB')}: ${gbp(d.revenue_pence)} from ${d.orders} order(s)`} />
+                      title={`${new Date(d.day).toLocaleDateString(LOCALE)}: ${cedis(d.revenue_pence)} from ${d.orders} order(s)`} />
                   ))}
                 </div>
                 <div className="spread small muted" style={{ marginTop: 6 }}>
-                  <span>{new Date(data.daily[0].day).toLocaleDateString('en-GB')}</span>
-                  <span>{new Date(data.daily.at(-1)!.day).toLocaleDateString('en-GB')}</span>
+                  <span>{new Date(data.daily[0].day).toLocaleDateString(LOCALE)}</span>
+                  <span>{new Date(data.daily.at(-1)!.day).toLocaleDateString(LOCALE)}</span>
                 </div>
               </>
             )}
@@ -70,7 +70,7 @@ export default function Reports() {
                       <tr key={b.product_id}>
                         <td><Link to={`${base}/products/${b.product_id}`}>{b.title}</Link></td>
                         <td className="num">{b.units}</td>
-                        <td className="num">{gbp(b.revenue_pence)}</td>
+                        <td className="num">{cedis(b.revenue_pence)}</td>
                       </tr>
                     ))}
                   </tbody>

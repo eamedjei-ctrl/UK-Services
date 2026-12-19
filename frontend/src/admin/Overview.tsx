@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { dateTime, gbp, optionLabel } from '../api'
+import { dateTime, cedis, optionLabel } from '../api'
 import { Empty, ErrorBox, Loading, OrderBadge } from '../components'
 import { useApi } from '../hooks'
 import type { Overview } from '../types'
@@ -38,17 +38,17 @@ export default function AdminOverview() {
         </div>
         <div className="stat">
           <div className="label">Sales today</div>
-          <div className="value">{gbp(data.sales_today_pence)}</div>
+          <div className="value">{cedis(data.sales_today_pence)}</div>
         </div>
         <div className="stat">
           <div className="label">Sales, last 30 days</div>
-          <div className="value">{gbp(data.sales_30d_pence)}</div>
+          <div className="value">{cedis(data.sales_30d_pence)}</div>
           <div className="small muted">{data.orders_30d} orders</div>
         </div>
       </div>
 
       {data.flagged_orders.length > 0 && (
-        <div className="card card-tight" style={{ marginBottom: 20, borderColor: '#fdba74' }}>
+        <div className="card card-tight panel-attention" style={{ marginBottom: 20 }}>
           <div className="panel-head"><h2>Needs attention</h2></div>
           <div className="table-wrap">
             <table>
@@ -58,7 +58,7 @@ export default function AdminOverview() {
                     <td><Link to={`${base}/orders/${o.number}`}>#{o.number}</Link></td>
                     <td><span className="badge badge-warn">Flagged</span> {o.flag_reason}</td>
                     <td>{o.customer.name}</td>
-                    <td className="num">{gbp(o.total_pence)}</td>
+                    <td className="num">{cedis(o.total_pence)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -81,7 +81,7 @@ export default function AdminOverview() {
                     <tr key={o.id} className="clickable" onClick={() => navigate(`${base}/orders/${o.number}`)}>
                       <td><Link to={`${base}/orders/${o.number}`}>#{o.number}</Link><div className="small muted">{dateTime(o.created_at)}</div></td>
                       <td><OrderBadge status={o.status} /></td>
-                      <td className="num">{gbp(o.total_pence)}</td>
+                      <td className="num">{cedis(o.total_pence)}</td>
                     </tr>
                   ))}
                 </tbody>

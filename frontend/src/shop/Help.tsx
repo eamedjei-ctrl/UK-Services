@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, dateTime, gbp, optionLabel, statusLabel } from '../api'
+import { api, dateTime, cedis, optionLabel, statusLabel } from '../api'
 import { ErrorBox, Loading, OrderBadge } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { PublicOrder } from '../types'
@@ -50,13 +50,13 @@ export function OrderStatusPage() {
       <div className="card">
         <h2>Items</h2>
         {o.items.map((i) => (
-          <div key={i.id} className="summary-line"><span>{i.quantity} × {i.title} <span className="muted">{optionLabel(i.options)}</span></span><span>{gbp(i.unit_price_pence * i.quantity)}</span></div>
+          <div key={i.id} className="summary-line"><span>{i.quantity} × {i.title} <span className="muted">{optionLabel(i.options)}</span></span><span>{cedis(i.unit_price_pence * i.quantity)}</span></div>
         ))}
         <hr style={{ border: 0, borderTop: '1px solid var(--border)' }} />
-        <div className="summary-line"><span>Subtotal</span><span>{gbp(o.subtotal_pence)}</span></div>
-        {o.discount_pence > 0 && <div className="summary-line"><span>Discount</span><span>−{gbp(o.discount_pence)}</span></div>}
-        <div className="summary-line"><span>Delivery</span><span>{o.shipping_pence ? gbp(o.shipping_pence) : 'Free'}</span></div>
-        <div className="summary-line summary-total"><span>Total</span><span>{gbp(o.total_pence)}</span></div>
+        <div className="summary-line"><span>Subtotal</span><span>{cedis(o.subtotal_pence)}</span></div>
+        {o.discount_pence > 0 && <div className="summary-line"><span>Discount</span><span>−{cedis(o.discount_pence)}</span></div>}
+        <div className="summary-line"><span>Delivery</span><span>{o.shipping_pence ? cedis(o.shipping_pence) : 'Free'}</span></div>
+        <div className="summary-line summary-total"><span>Total</span><span>{cedis(o.total_pence)}</span></div>
       </div>
       {o.updates.length > 0 && (
         <div className="card">

@@ -34,6 +34,7 @@ export default function AdminLayout() {
     ['orders', 'Orders', c ? c.to_fulfil + c.flagged_orders.length : undefined],
     ['products', 'Products'],
     ['inventory', 'Inventory', c?.low_stock.length],
+    ...(storeQ.data.bookings_enabled ? [['bookings', 'Bookings', c?.pending_bookings] as [string, string, number?]] : []),
     ['customers', 'Customers'],
     ['promotions', 'Promotions'],
     ['support', 'Returns & support', c ? c.open_tickets + c.open_returns : undefined],

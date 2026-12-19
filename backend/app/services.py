@@ -49,7 +49,7 @@ TEMPLATE_CATEGORIES: dict[StoreTemplate, list[tuple[str, list[str]]]] = {
         ("Gift cards", []),
     ],
     StoreTemplate.cars: [
-        ("Used cars", ["Hatchback", "Saloon", "SUV", "Estate"]),
+        ("Used cars", ["Saloon", "SUV", "Pickup", "Hatchback"]),
         ("Vans", []),
         ("Parts & accessories", []),
     ],
@@ -88,14 +88,14 @@ def seed_store(db: Session, store: Store) -> None:
     elif store.template == StoreTemplate.cars:
         db.add(ShippingRate(store_id=store.id, name="Collect from forecourt", price_pence=0,
                             min_days=1, max_days=3, is_pickup=True))
-        db.add(ShippingRate(store_id=store.id, name="UK mainland delivery", price_pence=19900,
+        db.add(ShippingRate(store_id=store.id, name="Nationwide delivery", price_pence=150000,
                             min_days=3, max_days=7))
     else:
-        db.add(ShippingRate(store_id=store.id, name="Standard delivery", price_pence=395,
-                            free_over_pence=5000, min_days=2, max_days=4))
-        db.add(ShippingRate(store_id=store.id, name="Next-day delivery", price_pence=695,
-                            min_days=1, max_days=1))
-        db.add(ShippingRate(store_id=store.id, name="Click & collect", price_pence=0,
+        db.add(ShippingRate(store_id=store.id, name="Rider delivery in town", price_pence=3000,
+                            free_over_pence=100000, min_days=1, max_days=2))
+        db.add(ShippingRate(store_id=store.id, name="Nationwide courier", price_pence=6000,
+                            min_days=2, max_days=5))
+        db.add(ShippingRate(store_id=store.id, name="Pick up from the shop", price_pence=0,
                             min_days=1, max_days=2, is_pickup=True))
     store.delivery_info = store.delivery_info or "Delivery times are shown at checkout."
     store.returns_policy = store.returns_policy or (

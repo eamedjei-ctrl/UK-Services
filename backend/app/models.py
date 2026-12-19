@@ -54,6 +54,14 @@ class TicketStatus(str, enum.Enum):
     closed = "closed"
 
 
+class BookingStatus(str, enum.Enum):
+    requested = "requested"  # waiting for the store to reply
+    confirmed = "confirmed"
+    declined = "declined"
+    cancelled = "cancelled"
+    completed = "completed"
+
+
 # ---- Platform ---------------------------------------------------------------
 
 class User(Base):
@@ -63,6 +71,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
+    is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False)  # runs the whole platform
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -79,6 +88,8 @@ class Store(Base):
     returns_window_days: Mapped[int] = mapped_column(Integer, default=30)
     stripe_account_id: Mapped[str | None] = mapped_column(String(255))  # Stripe Connect account
     next_order_number: Mapped[int] = mapped_column(Integer, default=1001)
+    whatsapp: Mapped[str] = mapped_column(String(20), default="")  # e.g. 0241234567 or 233241234567
+    bookings_enabled: Mapped[bool] = mapped_column(Boolean, default=False)  # customers can request appointments
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -134,7 +145,7 @@ class Variant(Base):
     options: Mapped[dict] = mapped_column(JSON, default=dict)  # {"Size": "M", "Colour": "Navy"}
     sku: Mapped[str] = mapped_column(String(80), default="")
     price_pence: Mapped[int] = mapped_column(Integer)
-    compare_at_pence: Mapped[int | None] = mapped_column(Integer)  # shows as "was £x" -> Sale
+    compare_at_pence: Mapped[int | None] = mapped_column(Integer)  # shows as "was GH₵x" -> Sale
     stock: Mapped[int] = mapped_column(Integer, default=0)
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=3)
     product: Mapped[Product] = relationship(back_populates="variants")
@@ -265,4 +276,21 @@ class SupportTicket(Base):
     subject: Mapped[str] = mapped_column(String(200))
     status: Mapped[TicketStatus] = mapped_column(Enum(TicketStatus), default=TicketStatus.open, index=True)
     messages: Mapped[list] = mapped_column(JSON, default=list)  # [{"from": "customer"|"store", "body", "at"}]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Booking(Base):
+    """An appointment a customer asks for from a product page; the store confirms or declines it."""
+    __tablename__ = "bookings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"))
+    product_title: Mapped[str] = mapped_column(String(200), default="")
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255))
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[BookingStatus] = mapped_column(Enum(BookingStatus), default=BookingStatus.requested, index=True)
+    store_note: Mapped[str] = mapped_column(Text, default="")  # message back to the customer
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

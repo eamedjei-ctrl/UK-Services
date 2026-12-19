@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from .models import OrderStatus, ProductStatus, ReturnStatus, Role, StoreTemplate, TicketStatus
+from .models import BookingStatus, OrderStatus, ProductStatus, ReturnStatus, Role, StoreTemplate, TicketStatus
 
 SLUG = r"^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$"
 
@@ -28,6 +28,7 @@ class UserOut(ORM):
     id: int
     email: EmailStr
     name: str
+    is_superadmin: bool
 
 
 class Token(BaseModel):
@@ -50,6 +51,8 @@ class StoreSettings(BaseModel):
     delivery_info: str = ""
     returns_policy: str = ""
     returns_window_days: int = Field(default=30, ge=0, le=365)
+    bookings_enabled: bool = False
+    whatsapp: str = Field(default="", max_length=20, pattern=r"^[0-9+ ]*$")
 
 
 class StoreOut(ORM):
@@ -62,6 +65,8 @@ class StoreOut(ORM):
     delivery_info: str
     returns_policy: str
     returns_window_days: int
+    bookings_enabled: bool
+    whatsapp: str
 
 
 class MyStore(BaseModel):
@@ -198,7 +203,7 @@ class Address(BaseModel):
     line1: str = Field(min_length=1, max_length=200)
     line2: str = ""
     city: str = Field(min_length=1, max_length=100)
-    postcode: str = Field(min_length=5, max_length=10)
+    postcode: str = Field(min_length=5, max_length=14)  # GhanaPost GPS digital address, e.g. GA-123-4567
 
 
 class CartLine(BaseModel):
@@ -388,6 +393,36 @@ class TicketReply(BaseModel):
     close: bool = False
 
 
+# ---- Bookings ---------------------------------------------------------------
+
+class BookingCreate(BaseModel):
+    product_id: int | None = None
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str = Field(default="", max_length=40)
+    starts_at: datetime
+    notes: str = Field(default="", max_length=2000)
+
+
+class BookingOut(ORM):
+    id: int
+    product_id: int | None
+    product_title: str
+    name: str
+    email: str
+    phone: str
+    starts_at: datetime
+    notes: str
+    status: BookingStatus
+    store_note: str
+    created_at: datetime
+
+
+class BookingUpdate(BaseModel):
+    status: BookingStatus
+    store_note: str = Field(default="", max_length=2000)
+
+
 # ---- Dashboard --------------------------------------------------------------
 
 class Overview(BaseModel):
@@ -400,6 +435,7 @@ class Overview(BaseModel):
     low_stock: list[InventoryRow]
     open_tickets: int
     open_returns: int
+    pending_bookings: int
 
 
 class BestSeller(BaseModel):

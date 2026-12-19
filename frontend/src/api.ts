@@ -53,18 +53,41 @@ export async function api<T>(
   return data as T
 }
 
-export const gbp = (pence: number) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100)
+/** Upload one photo for a store; returns the URL to save on the product. */
+export async function uploadPhoto(storeId: number, file: File): Promise<string> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`/api/admin/${storeId}/uploads`, {
+    method: 'POST', body: form, headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new ApiError(res.status, data?.detail ?? `Upload failed (${res.status})`)
+  return data.url
+}
 
-/** Parse "12.50" or "£12.50" into pence. */
-export const toPence = (value: string) => Math.round(parseFloat(value.replace(/[£,]/g, '')) * 100)
+/** A wa.me link for a Ghana number ("024 123 4567" or "+233 24 123 4567"), with a message typed in. */
+export function whatsappLink(number: string, text: string) {
+  let digits = number.replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = '233' + digits.slice(1)
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
+export const BRAND = 'Reachora Ghana'
+export const LOCALE = 'en-GH'
+
+/** Prices are stored in pesewas (1/100 of a cedi); the "pence" names in the API are historical. */
+export const cedis = (pesewas: number) =>
+  new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'GHS', currencyDisplay: 'symbol' }).format(pesewas / 100)
+
+/** Parse "12.50" or "GH₵12.50" into pesewas. */
+export const toPence = (value: string) => Math.round(parseFloat(value.replace(/[^0-9.]/g, '')) * 100)
 
 export const optionLabel = (options: Record<string, string>) => Object.values(options).join(' / ')
 
 export const statusLabel = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 
 export const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 // Basket lives in the browser, one per store.
 export const cart = {

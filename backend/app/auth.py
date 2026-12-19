@@ -83,3 +83,9 @@ def optional_customer(token: str | None, store: Store, db: Session) -> Customer 
         return None
     customer = db.get(Customer, int(cid))
     return customer if customer and customer.store_id == store.id and customer.password_hash else None
+
+
+def superadmin(user: User = Depends(current_user)) -> User:
+    if not user.is_superadmin:
+        raise HTTPException(403, "Only the platform admin can see this")
+    return user

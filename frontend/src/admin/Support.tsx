@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, dateTime, gbp, statusLabel } from '../api'
+import { api, dateTime, cedis, statusLabel } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { ReturnRequest, Ticket } from '../types'
@@ -51,7 +51,7 @@ function Returns() {
               </div>
               <p style={{ margin: '10px 0' }}>"{r.reason}"</p>
               <p className="small muted">{r.items.reduce((n, i) => n + i.quantity, 0)} item(s)
-                {r.restocked && ' · Returned to stock'}{r.refund_pence > 0 && ` · Refunded ${gbp(r.refund_pence)}`}</p>
+                {r.restocked && ' · Returned to stock'}{r.refund_pence > 0 && ` · Refunded ${cedis(r.refund_pence)}`}</p>
               <div className="row">
                 {r.status === 'requested' && <>
                   <button className="btn btn-primary btn-sm" disabled={action.busy} onClick={() => move(r, 'approved')}>Approve</button>

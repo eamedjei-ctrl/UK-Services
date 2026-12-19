@@ -11,11 +11,11 @@ from ..auth import create_customer_token, hash_password, optional_customer, shop
 from ..config import settings
 from ..db import get_db
 from ..models import (
-    Category, Customer, Order, OrderItem, OrderStatus, Product, ProductStatus, ReturnRequest,
+    Booking, Category, Customer, Order, OrderItem, OrderStatus, Product, ProductStatus, ReturnRequest,
     ShippingRate, Store, SupportTicket, Variant,
 )
 from ..schemas import (
-    CheckoutIn, CheckoutOut, LoginIn, ProductCard, ProductOut, ProductPage, PublicOrder, QuoteIn, QuoteOut,
+    BookingCreate, CheckoutIn, CheckoutOut, LoginIn, ProductCard, ProductOut, ProductPage, PublicOrder, QuoteIn, QuoteOut,
     ReturnCreate, SavedAddress, ShopperOrder, ShopperOut, ShopperRegister, ShopperUpdate, StorefrontOut,
     TicketCreate, Token,
 )
@@ -23,6 +23,18 @@ from ..services import add_event, mark_paid, quote
 
 router = APIRouter(prefix="/api/shop/{slug}", tags=["storefront"])
 webhooks = APIRouter(tags=["webhooks"])
+directory = APIRouter(tags=["storefront"])
+
+
+@directory.get("/api/directory")
+def list_shops(db: Session = Depends(get_db)):
+    """Every shop with at least one live product, for the marketplace landing page."""
+    counts = (select(Product.store_id, func.count().label("n")).where(Product.status == ProductStatus.active)
+              .group_by(Product.store_id).subquery())
+    rows = db.execute(select(Store, counts.c.n).join(counts, counts.c.store_id == Store.id)
+                      .order_by(counts.c.n.desc()).limit(48)).all()
+    return [{"slug": s.slug, "name": s.name, "tagline": s.tagline, "template": s.template.value, "products": n}
+            for s, n in rows]
 
 
 def get_store(slug: str, db: Session = Depends(get_db)) -> Store:
@@ -276,6 +288,25 @@ def contact(data: TicketCreate, store: Store = Depends(get_store), db: Session =
         subject=data.subject,
         messages=[{"from": "customer", "body": data.message, "at": datetime.now(timezone.utc).isoformat()}],
     ))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/bookings", status_code=201)
+def request_booking(data: BookingCreate, store: Store = Depends(get_store), db: Session = Depends(get_db)):
+    if not store.bookings_enabled:
+        raise HTTPException(400, "This shop isn't taking bookings")
+    starts_at = data.starts_at if data.starts_at.tzinfo else data.starts_at.replace(tzinfo=timezone.utc)
+    if starts_at < datetime.now(timezone.utc):
+        raise HTTPException(400, "Please choose a time in the future")
+    title = ""
+    if data.product_id is not None:
+        product = db.get(Product, data.product_id)
+        if not product or product.store_id != store.id or product.status != ProductStatus.active:
+            raise HTTPException(404, "Product not found")
+        title = product.title
+    db.add(Booking(store_id=store.id, product_id=data.product_id, product_title=title, name=data.name,
+                   email=data.email.lower(), phone=data.phone, starts_at=starts_at, notes=data.notes))
     db.commit()
     return {"ok": True}
 

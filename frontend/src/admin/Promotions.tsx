@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, gbp, toPence } from '../api'
+import { api, cedis, toPence } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { Promotion } from '../types'
@@ -43,15 +43,15 @@ export default function Promotions() {
           <div style={{ minWidth: 160 }}>
             <label htmlFor="type">Type</label>
             <select id="type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-              <option value="percent">% off</option><option value="amount">£ off</option>
+              <option value="percent">% off</option><option value="amount">GH₵ off</option>
             </select>
           </div>
           <div style={{ width: 120 }}>
-            <label htmlFor="value">{form.type === 'percent' ? 'Percent' : 'Amount (£)'}</label>
+            <label htmlFor="value">{form.type === 'percent' ? 'Percent' : 'Amount (GH₵)'}</label>
             <input id="value" required inputMode="decimal" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
           </div>
           <div style={{ width: 160 }}>
-            <label htmlFor="min">Minimum spend (£)</label>
+            <label htmlFor="min">Minimum spend (GH₵)</label>
             <input id="min" inputMode="decimal" value={form.min} onChange={(e) => setForm({ ...form, min: e.target.value })} placeholder="Optional" />
           </div>
           <button className="btn btn-primary" disabled={action.busy}>Create</button>
@@ -66,8 +66,8 @@ export default function Promotions() {
                 {data.map((p) => (
                   <tr key={p.id}>
                     <td><strong>{p.code}</strong></td>
-                    <td>{p.percent_off ? `${p.percent_off}% off` : `${gbp(p.amount_off_pence)} off`}</td>
-                    <td>{p.min_subtotal_pence ? gbp(p.min_subtotal_pence) : '—'}</td>
+                    <td>{p.percent_off ? `${p.percent_off}% off` : `${cedis(p.amount_off_pence)} off`}</td>
+                    <td>{p.min_subtotal_pence ? cedis(p.min_subtotal_pence) : '—'}</td>
                     <td className="num">{p.uses}</td>
                     <td><span className={`badge ${p.active ? 'badge-success' : ''}`}>{p.active ? 'Active' : 'Paused'}</span></td>
                     <td className="num"><button className="btn btn-sm" onClick={() => toggle(p)}>{p.active ? 'Pause' : 'Activate'}</button></td>

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { auth } from './api'
 import { Landing, Login, NewStore, Signup, StoreList } from './platform/Platform'
 import AdminLayout from './admin/AdminLayout'
+import PlatformAdmin from './platform/PlatformAdmin'
 import AdminOverview from './admin/Overview'
 import { OrderDetail, Orders } from './admin/Orders'
 import { ProductEdit, Products } from './admin/Products'
@@ -9,6 +10,7 @@ import Inventory from './admin/Inventory'
 import Customers from './admin/Customers'
 import Promotions from './admin/Promotions'
 import Support from './admin/Support'
+import Bookings from './admin/Bookings'
 import Reports from './admin/Reports'
 import Settings from './admin/Settings'
 import ShopLayout from './shop/ShopLayout'
@@ -29,6 +31,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/stores" element={<RequireAuth><StoreList /></RequireAuth>} />
+      <Route path="/platform-admin" element={<RequireAuth><PlatformAdmin /></RequireAuth>} />
       <Route path="/stores/new" element={<RequireAuth><NewStore /></RequireAuth>} />
 
       <Route path="/admin/:storeId" element={<RequireAuth><AdminLayout /></RequireAuth>}>
@@ -41,6 +44,7 @@ export default function App() {
         <Route path="customers" element={<Customers />} />
         <Route path="promotions" element={<Promotions />} />
         <Route path="support" element={<Support />} />
+        <Route path="bookings" element={<Bookings />} />
         <Route path="reports" element={<Reports />} />
         <Route path="settings" element={<Settings />} />
       </Route>

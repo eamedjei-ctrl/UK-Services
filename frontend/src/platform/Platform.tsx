@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, auth } from '../api'
+import { api, auth, BRAND } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { Store, Template } from '../types'
@@ -10,18 +10,19 @@ function Header() {
   return (
     <header className="platform-header">
       <div className="container">
-        <Link to="/" className="logo">UK Services</Link>
+        <Link to="/" className="logo">{BRAND}</Link>
         <nav className="row">
+          <a href="/#shops" className="hidden-mobile">Browse shops</a>
           {auth.token ? (
             <>
               <Link to="/stores">My stores</Link>
-              <button className="link-btn" style={{ color: '#cbd5e1' }}
+              <button className="link-btn muted-on-header"
                 onClick={() => { auth.set(null); navigate('/') }}>Log out</button>
             </>
           ) : (
             <>
               <Link to="/login">Log in</Link>
-              <Link to="/signup" className="btn btn-sm" style={{ color: 'var(--navy)' }}>Start selling</Link>
+              <Link to="/signup" className="btn btn-sm btn-primary">Start selling</Link>
             </>
           )}
         </nav>
@@ -30,33 +31,102 @@ function Header() {
   )
 }
 
+const TEMPLATE_LABEL: Record<Template, string> = { retail: 'Shop', cars: 'Cars', services: 'Services' }
+
+interface DirectoryShop { slug: string; name: string; tagline: string; template: Template; products: number }
+
 export function Landing() {
+  const shops = useApi<DirectoryShop[]>('/directory')
   const features = [
-    ['Your own online shop', 'A fast, mobile-friendly storefront with categories, search and filters, at your own web address.'],
-    ['Built for any business', 'Sell clothing and homeware, list cars with full specs, or take bookings for services.'],
-    ['Orders made simple', 'Pick lists, packing, tracking numbers and customer updates from one dashboard.'],
-    ['Secure checkout', 'Card payments through Stripe, in pounds, paid straight to your bank account.'],
+    ['Your own shop page', 'Every seller gets a storefront at their own link, with categories, search, filters and photos.'],
+    ['List anything', 'Clothing, phones, food, furniture, cars with full specs, or services people can book.'],
+    ['Bookings built in', 'Hairdressers, mechanics, cleaners and tutors take appointment requests and confirm them in one tap.'],
+    ['Orders in one place', 'See new orders, pack them, add the rider or courier, and keep buyers updated.'],
+    ['Stock that counts itself', 'Sizes, colours and quantities update as you sell, with a warning before you run out.'],
+    ['Made for phones', 'Buyers shop and sellers manage everything from a phone, on any network.'],
+  ]
+  const steps = [
+    ['Sign up', 'Create a free account with your email.'],
+    ['Open your shop', 'Name it, pick what you sell, and add your products with prices in cedis.'],
+    ['Share and sell', 'Send your shop link on WhatsApp, Instagram or TikTok, and manage orders from your dashboard.'],
   ]
   return (
     <>
       <Header />
       <section className="hero">
         <div className="container">
-          <h1>Sell online across the UK, whatever your business.</h1>
-          <p>Set up a shop, add your products and start taking orders. From clothing to cars to cleaning services.</p>
-          <Link to={auth.token ? '/stores' : '/signup'} className="btn btn-primary">Create your store</Link>
+          <p className="eyebrow">Discover. Promote. Connect.</p>
+          <h1>Your products. Greater reach.</h1>
+          <p>Connecting businesses with customers across Ghana. Sellers list their products and services; buyers discover them, order and book, all priced in cedis.</p>
+          <div className="row" style={{ marginTop: 8 }}>
+            <Link to={auth.token ? '/stores' : '/signup'} className="btn btn-primary">Start selling, it's free</Link>
+            <a href="#shops" className="btn">Browse shops</a>
+          </div>
         </div>
       </section>
       <main className="container">
-        <div className="feature-grid">
-          {features.map(([title, body]) => (
-            <div className="card" key={title}>
-              <h2 style={{ fontSize: '1.0625rem' }}>{title}</h2>
-              <p className="muted" style={{ margin: 0 }}>{body}</p>
+        <section className="landing-section" aria-labelledby="about">
+          <h2 id="about">What {BRAND} is</h2>
+          <div className="grid-2">
+            <div>
+              <h3>For sellers</h3>
+              <p className="muted">A ready-made online shop for any business, from a market stall to a car dealer. Upload your products, set your prices and delivery options, and run everything from one dashboard. No website builder, no developer.</p>
             </div>
-          ))}
-        </div>
+            <div>
+              <h3>For buyers</h3>
+              <p className="muted">One place to find trusted local sellers. Search their products, check stock and delivery times, place orders, book appointments and track everything from your account.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="landing-section" aria-labelledby="features">
+          <h2 id="features">Everything a seller needs</h2>
+          <div className="feature-grid">
+            {features.map(([title, body]) => (
+              <div className="card" key={title}>
+                <h3>{title}</h3>
+                <p className="muted" style={{ margin: 0 }}>{body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-section" aria-labelledby="how">
+          <h2 id="how">How it works</h2>
+          <ol className="steps">
+            {steps.map(([title, body]) => <li key={title}><h3>{title}</h3><p className="muted" style={{ margin: 0 }}>{body}</p></li>)}
+          </ol>
+        </section>
+
+        <section className="landing-section" id="shops" aria-labelledby="shops-h">
+          <h2 id="shops-h">Shops on {BRAND}</h2>
+          <ErrorBox error={shops.error} />
+          {shops.loading && !shops.data ? <Loading /> : !shops.data?.length ? <div className="card"><Empty>No shops yet. Be the first to open one.</Empty></div> : (
+            <div className="feature-grid">
+              {shops.data.map((s) => (
+                <Link to={`/s/${s.slug}`} className="card shop-tile" key={s.slug}>
+                  <span className="badge">{TEMPLATE_LABEL[s.template]}</span>
+                  <h3>{s.name}</h3>
+                  {s.tagline && <p className="muted small">{s.tagline}</p>}
+                  <p className="small" style={{ margin: 0 }}>{s.products} product{s.products === 1 ? '' : 's'}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="landing-cta">
+          <h2>Ready to sell online?</h2>
+          <p className="muted">Open your shop today. It takes a few minutes.</p>
+          <Link to={auth.token ? '/stores' : '/signup'} className="btn btn-primary">Create your shop</Link>
+        </section>
       </main>
+      <footer className="shop-footer">
+        <div className="container spread">
+          <strong>{BRAND}</strong>
+          <span className="muted small">Made in Ghana for Ghanaian businesses.</span>
+        </div>
+      </footer>
     </>
   )
 }
@@ -74,7 +144,10 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       const body = mode === 'login' ? { email: form.email, password: form.password } : form
       const { access_token } = await api<{ access_token: string }>(path, { body })
       auth.set(access_token)
-      navigate(mode === 'login' ? '/stores' : '/stores/new')
+      if (mode === 'login') {
+        const me = await api<{ is_superadmin: boolean }>('/auth/me')
+        navigate(me.is_superadmin ? '/platform-admin' : '/stores')
+      } else navigate('/stores/new')
     })
   }
 
@@ -191,7 +264,7 @@ export function NewStore() {
           </div>
           <div className="field">
             <label htmlFor="slug">Web address</label>
-            <input id="slug" required pattern="[a-z0-9](?:[a-z0-9-]*[a-z0-9])?" value={slug}
+            <input id="slug" required pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?" value={slug}
               onChange={(e) => { setSlug(e.target.value); setSlugEdited(true) }} />
             <div className="hint">Your shop will be at /s/{slug || 'your-store'}. Lower-case letters, numbers and dashes.</div>
           </div>

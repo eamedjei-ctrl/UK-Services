@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, gbp, toPence } from '../api'
+import { api, cedis, toPence, uploadPhoto } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useAction, useApi } from '../hooks'
 import type { Category, Product, ProductStatus, Variant } from '../types'
@@ -72,7 +72,7 @@ function ProductList({ storeId, base }: { storeId: number; base: string }) {
                       <td className="small">{p.category_id ? catName[p.category_id] : '—'}</td>
                       <td><span className={`badge ${STATUS_TONE[p.status]}`}>{p.status}</span></td>
                       <td className="num">{stock === 0 ? <span className="badge badge-error">Out of stock</span> : stock}</td>
-                      <td className="num">{gbp(Math.min(...prices))}{prices.some((x) => x !== prices[0]) && '+'}</td>
+                      <td className="num">{cedis(Math.min(...prices))}{prices.some((x) => x !== prices[0]) && '+'}</td>
                     </tr>
                   )
                 })}
@@ -179,6 +179,7 @@ export function ProductEdit() {
   const cats = useApi<Category[]>(`/admin/${store.id}/categories`)
   const existing = useApi<Product>(isNew ? null : `/admin/${store.id}/products/${productId}`)
   const action = useAction()
+  const upload = useAction()
   const [saved, setSaved] = useState(false)
 
   const [title, setTitle] = useState('')
@@ -256,7 +257,7 @@ export function ProductEdit() {
           {!isNew && (
             <a className="btn" href={`/s/${store.slug}/p/${existing.data?.slug}?preview=1`} target="_blank" rel="noreferrer">Preview</a>
           )}
-          <button className="btn" disabled={action.busy}>Save</button>
+          <button className={`btn ${status === 'active' ? 'btn-primary' : ''}`} disabled={action.busy}>Save</button>
           {status !== 'active' && (
             <button type="button" className="btn btn-primary" disabled={action.busy} onClick={(e) => save(e, 'active')}>Save & publish</button>
           )}
@@ -281,14 +282,31 @@ export function ProductEdit() {
 
           <div className="card">
             <h2>Photos</h2>
-            <p className="small muted">Paste image links. The first photo is the main one. (Uploads come in a later version.)</p>
-            {images.map((url, i) => (
-              <div className="row field" key={i}>
-                <input aria-label={`Photo ${i + 1} URL`} value={url} style={{ flex: 1 }} onChange={(e) => setImages(images.map((x, j) => (j === i ? e.target.value : x)))} />
-                <button type="button" className="btn btn-sm" onClick={() => setImages(images.filter((_, j) => j !== i))}>Remove</button>
+            <p className="small muted">JPG, PNG or WebP, up to 5 MB each. The first photo is the main one.</p>
+            <ErrorBox error={upload.error} />
+            {images.filter(Boolean).length > 0 && (
+              <div className="photo-grid">
+                {images.filter(Boolean).map((url, i) => (
+                  <div className="photo-item" key={url + i}>
+                    <img src={url} alt={`Photo ${i + 1}`} />
+                    {i === 0 && <span className="badge">Main</span>}
+                    <div className="row" style={{ gap: 4 }}>
+                      {i > 0 && <button type="button" className="btn btn-sm" onClick={() => setImages([url, ...images.filter((x) => x && x !== url)])}>Make main</button>}
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => setImages(images.filter((x) => x !== url))}>Remove</button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-            <button type="button" className="btn btn-sm" onClick={() => setImages([...images, ''])}>Add photo</button>
+            )}
+            <label className="btn btn-sm" style={{ marginTop: 8 }} aria-disabled={upload.busy}>
+              {upload.busy ? 'Uploading…' : 'Upload photos'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={upload.busy}
+                onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; upload.run(async () => {
+                  const urls: string[] = []
+                  for (const f of files) urls.push(await uploadPhoto(store.id, f))
+                  setImages((prev) => [...prev.filter(Boolean), ...urls])
+                }) }} />
+            </label>
           </div>
 
           <div className="card">
@@ -321,7 +339,7 @@ export function ProductEdit() {
             <div className="panel-head"><h2>Price & stock</h2></div>
             <div className="table-wrap">
               <table>
-                <thead><tr>{optionNames.length > 0 && <th>Variant</th>}<th>Price (£)</th><th>Was (£)</th><th>Stock</th><th>Alert at</th><th>SKU</th></tr></thead>
+                <thead><tr>{optionNames.length > 0 && <th>Variant</th>}<th>Price (GH₵)</th><th>Was (GH₵)</th><th>Stock</th><th>Alert at</th><th>SKU</th></tr></thead>
                 <tbody>
                   {variants.map((v, i) => {
                     const label = Object.values(v.options).join(' / ') || 'Item'

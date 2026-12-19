@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, dateTime, gbp, shopperAuth } from '../api'
+import { api, dateTime, cedis, shopperAuth } from '../api'
 import { Empty, ErrorBox, Loading, OrderBadge } from '../components'
 import { useAction } from '../hooks'
 import type { SavedAddress, Shopper, ShopperOrder } from '../types'
@@ -145,7 +145,7 @@ function Dashboard({ shopper, onChange }: { shopper: Shopper; onChange: (s: Shop
                     <strong>Order #{o.number}</strong>
                     <div className="small muted">{dateTime(o.created_at)} · {o.first_item}{o.item_count > 1 && ` + ${o.item_count - 1} more`}</div>
                   </div>
-                  <div className="row"><OrderBadge status={o.status} /><strong>{gbp(o.total_pence)}</strong></div>
+                  <div className="row"><OrderBadge status={o.status} /><strong>{cedis(o.total_pence)}</strong></div>
                 </Link>
               ))}
             </div>
@@ -176,7 +176,7 @@ function Dashboard({ shopper, onChange }: { shopper: Shopper; onChange: (s: Shop
               <h2>{editing.index === -1 ? 'Add address' : 'Edit address'}</h2>
               {([
                 ['label', 'Label (e.g. Home, Work)', 'off'], ['line1', 'Address line 1', 'address-line1'], ['line2', 'Address line 2 (optional)', 'address-line2'],
-                ['city', 'Town or city', 'address-level2'], ['postcode', 'Postcode', 'postal-code'],
+                ['city', 'Town or city', 'address-level2'], ['postcode', 'Digital address (GhanaPost GPS)', 'postal-code'],
               ] as const).map(([k, label, ac]) => (
                 <div className="field" key={k}>
                   <label htmlFor={`ad-${k}`}>{label}</label>

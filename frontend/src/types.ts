@@ -14,6 +14,8 @@ export interface Store {
   delivery_info: string
   returns_policy: string
   returns_window_days: number
+  bookings_enabled: boolean
+  whatsapp: string
 }
 
 export interface Category {
@@ -189,6 +191,7 @@ export interface Overview {
   low_stock: InventoryRow[]
   open_tickets: number
   open_returns: number
+  pending_bookings: number
 }
 
 export interface Promotion {
@@ -266,4 +269,20 @@ export interface ShopperOrder {
   total_pence: number
   item_count: number
   first_item: string
+}
+
+export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed'
+
+export interface Booking {
+  id: number
+  product_id: number | null
+  product_title: string
+  name: string
+  email: string
+  phone: string
+  starts_at: string
+  notes: string
+  status: BookingStatus
+  store_note: string
+  created_at: string
 }

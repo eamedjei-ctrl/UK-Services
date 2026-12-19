@@ -1,8 +1,8 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { cart, gbp } from '../api'
+import { api, cart, cedis, LOCALE, optionLabel, whatsappLink } from '../api'
 import { ErrorBox, Loading } from '../components'
-import { useApi } from '../hooks'
+import { useAction, useApi } from '../hooks'
 import type { Product, ShippingRate } from '../types'
 import { useShop } from './ShopLayout'
 
@@ -14,7 +14,7 @@ export function deliveryEstimate(rate: ShippingRate) {
       d.setDate(d.getDate() + 1)
       if (d.getDay() !== 0 && d.getDay() !== 6) n--
     }
-    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+    return d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })
   }
   const from = addWorkingDays(rate.min_days)
   const to = addWorkingDays(rate.max_days)
@@ -49,6 +49,7 @@ export default function ProductPage() {
   const compare = variant ? variant.compare_at_pence : null
   const missing = p.option_names.filter((n) => !chosen[n])
   const inStock = (variant?.stock ?? 0) > 0
+  const isService = store.template === 'services'
 
   /** Is this option value available with the other choices made so far? */
   const available = (name: string, value: string) =>
@@ -85,9 +86,9 @@ export default function ProductPage() {
             <h1>{p.title}</h1>
             <div style={{ fontSize: '1.375rem' }}>
               <span className="price" style={compare ? { color: 'var(--error)' } : undefined}>
-                {!variant && prices.some((x) => x !== prices[0]) && 'From '}{gbp(shownPrice)}
+                {!variant && prices.some((x) => x !== prices[0]) && 'From '}{cedis(shownPrice)}
               </span>
-              {compare && <span className="was">{gbp(compare)}</span>}
+              {compare && <span className="was">{cedis(compare)}</span>}
             </div>
           </div>
 
@@ -102,7 +103,7 @@ export default function ProductPage() {
             </fieldset>
           ))}
 
-          <div>
+          {!isService && <div>
             {variant ? (
               inStock
                 ? <span className={`badge ${variant.stock <= variant.low_stock_threshold ? 'badge-warn' : 'badge-success'}`}>
@@ -110,9 +111,9 @@ export default function ProductPage() {
                   </span>
                 : <span className="badge badge-error">Sold out</span>
             ) : <span className="small muted">Choose {missing.join(' and ').toLowerCase()} to see availability.</span>}
-          </div>
+          </div>}
 
-          <div className="row">
+          {!isService && <><div className="row">
             <div className="qty">
               <button aria-label="Decrease quantity" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
               <input aria-label="Quantity" inputMode="numeric" value={qty} onChange={(e) => setQty(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
@@ -123,16 +124,27 @@ export default function ProductPage() {
             </button>
           </div>
           {variant && inStock && <button className="btn btn-block" onClick={() => add(true)}>Buy now</button>}
-          {added && <div className="alert alert-success" role="status">Added to your basket. <Link to={`${base}/cart`}>View basket</Link></div>}
+          {added && <div className="alert alert-success" role="status">Added to your basket. <Link to={`${base}/cart`}>View basket</Link></div>}</>}
+
+          {store.whatsapp && (
+            <a className="btn btn-block btn-whatsapp" target="_blank" rel="noreferrer"
+              href={whatsappLink(store.whatsapp, `Hello ${store.name}, I'm interested in "${p.title}"${variant && p.option_names.length ? ` (${optionLabel(variant.options)})` : ''}: ${window.location.href}`)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.5 3.9c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
+              Chat on WhatsApp
+            </a>
+          )}
+
+          {store.bookings_enabled && p.status === 'active' && <BookingForm productId={p.id!} title={p.title} choice={variant && p.option_names.length ? optionLabel(variant.options) : ''} />}
 
           <ul className="info-list">
-            {shipping_rates.map((r) => (
+            {isService && store.delivery_info && <li><strong>Where</strong><div className="small muted">{store.delivery_info}</div></li>}
+            {!isService && shipping_rates.map((r) => (
               <li key={r.id} className="spread">
                 <span><strong>{r.name}</strong><br /><span className="small muted">{deliveryEstimate(r)}</span></span>
-                <span className="small">{r.price_pence === 0 ? 'Free' : gbp(r.price_pence)}{r.free_over_pence != null && <><br /><span className="muted">Free over {gbp(r.free_over_pence)}</span></>}</span>
+                <span className="small">{r.price_pence === 0 ? 'Free' : cedis(r.price_pence)}{r.free_over_pence != null && <><br /><span className="muted">Free over {cedis(r.free_over_pence)}</span></>}</span>
               </li>
             ))}
-            <li><strong>Returns</strong><div className="small muted">{store.returns_policy}</div></li>
+            {!isService && <li><strong>Returns</strong><div className="small muted">{store.returns_policy}</div></li>}
           </ul>
 
           {p.description && <div><h2>Description</h2><p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p></div>}
@@ -147,5 +159,46 @@ export default function ProductPage() {
         </div>
       </div>
     </>
+  )
+}
+
+function BookingForm({ productId, title, choice }: { productId: number; title: string; choice: string }) {
+  const { slug } = useShop()
+  const action = useAction()
+  const [sent, setSent] = useState(false)
+  const [form, setForm] = useState({ name: '', email: '', phone: '', date: '', time: '', notes: '' })
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value })
+  const today = new Date().toISOString().slice(0, 10)
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    action.run(async () => {
+      await api(`/shop/${slug}/bookings`, { body: {
+        product_id: productId, name: form.name, email: form.email, phone: form.phone,
+        notes: [choice && `Option: ${choice}`, form.notes].filter(Boolean).join('\n'),
+        starts_at: new Date(`${form.date}T${form.time}`).toISOString(),
+      } })
+      setSent(true)
+    })
+  }
+
+  return (
+    <form className="card" onSubmit={submit}>
+      <h2>Book an appointment</h2>
+      {sent ? <div className="alert alert-success" role="status">Thanks, we've got your request for {title}. We'll email you to confirm.</div> : <>
+        <ErrorBox error={action.error} />
+        <div className="row">
+          <div style={{ flex: 1, minWidth: 140 }}><label htmlFor="bd">Date</label><input id="bd" type="date" required min={today} value={form.date} onChange={set('date')} /></div>
+          <div style={{ flex: 1, minWidth: 120 }}><label htmlFor="bt">Time</label><input id="bt" type="time" required value={form.time} onChange={set('time')} /></div>
+        </div>
+        <div className="row" style={{ marginTop: 14 }}>
+          <div style={{ flex: 1, minWidth: 200 }}><label htmlFor="bnm">Name</label><input id="bnm" required autoComplete="name" value={form.name} onChange={set('name')} /></div>
+          <div style={{ flex: 1, minWidth: 200 }}><label htmlFor="bem">Email</label><input id="bem" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /></div>
+        </div>
+        <div className="field" style={{ marginTop: 14 }}><label htmlFor="bph">Phone <span className="muted">(optional)</span></label><input id="bph" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} /></div>
+        <div className="field"><label htmlFor="bno">Anything we should know? <span className="muted">(optional)</span></label><textarea id="bno" value={form.notes} onChange={set('notes')} /></div>
+        <button className="btn btn-primary" disabled={action.busy}>Request booking</button>
+      </>}
+    </form>
   )
 }

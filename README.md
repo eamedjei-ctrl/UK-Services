@@ -1,11 +1,11 @@
-# UK Services: commerce platform
+# Reachora Ghana: marketplace platform
 
-A software-as-a-service platform where any UK business, from a clothing shop to a car dealer to a cleaning company, can sign up, open its own online store, and run it from an admin dashboard.
+A software-as-a-service marketplace for Ghana: any business, from a clothing shop to a car dealer to a salon, can sign up, list its products or services (priced in cedis), take orders and bookings, and run it all from an admin dashboard.
 
 - **Frontend:** React 19 + TypeScript (Vite), React Router
 - **Backend:** Python, FastAPI, SQLAlchemy 2
 - **Database:** PostgreSQL (DDL in [backend/sql/schema.sql](backend/sql/schema.sql))
-- **Payments:** Stripe Checkout in GBP, with Stripe Connect payouts to each store
+- **Payments:** Stripe Checkout (still set up for GBP; Ghana payments such as mobile money are not built yet)
 
 ## What's in it
 
@@ -49,8 +49,9 @@ npm run dev
 ```
 
 Try these:
-- http://localhost:5173/s/demo-threads (sample clothing shop)
-- http://localhost:5173/s/demo-motors (sample car dealer)
+- http://localhost:5173/s/adwoas-closet (sample clothing shop)
+- http://localhost:5173/s/kumasi-auto-hub (sample car dealer)
+- http://localhost:5173/s/glow-studio-osu (sample salon that takes bookings)
 - http://localhost:5173/login, then sign in as `owner@example.com` / `password123` to open the dashboard
 
 **Dev mode:** when `STRIPE_SECRET_KEY` is empty, checkout skips payment and marks orders as paid straight away, so you can test the whole flow. To take real payments, add your Stripe keys and point a webhook at `POST /api/stripe/webhook` (events: `checkout.session.completed`, `checkout.session.expired`).

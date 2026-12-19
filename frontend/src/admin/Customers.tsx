@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { gbp } from '../api'
+import { cedis, LOCALE } from '../api'
 import { Empty, ErrorBox, Loading } from '../components'
 import { useApi } from '../hooks'
 import type { Customer } from '../types'
@@ -28,8 +28,8 @@ export default function Customers() {
                     <td><a href={`mailto:${c.email}`}>{c.email}</a></td>
                     <td>{c.phone || '—'}</td>
                     <td className="num">{c.orders}</td>
-                    <td className="num">{gbp(c.spent_pence)}</td>
-                    <td className="small">{new Date(c.created_at).toLocaleDateString('en-GB')}</td>
+                    <td className="num">{cedis(c.spent_pence)}</td>
+                    <td className="small">{new Date(c.created_at).toLocaleDateString(LOCALE)}</td>
                   </tr>
                 ))}
               </tbody>
